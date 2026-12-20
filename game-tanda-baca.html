@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Tebak Tanda Baca</title>
+    <!-- Menggunakan Tailwind CSS untuk styling modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Menggunakan Font Fredoka dan Nunito agar ceria dan jelas di Smart TV -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk efek suara tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Fredoka', 'sans-serif'],
+                        body: ['Nunito', 'sans-serif'],
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'shake': 'shake 0.4s ease-in-out',
+                        'float': 'float 4s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.85) translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        },
+                        shake: {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '20%, 60%': { transform: 'translateX(-8px)' },
+                            '40%, 80%': { transform: 'translateX(8px)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-10px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #FEF08A 0%, #BFDBFE 50%, #FBCFE8 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+        .blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(60px);
+            z-index: -1;
+            opacity: 0.65;
+            animation: float 7s ease-in-out infinite alternate;
+        }
+        /* Tombol 3D yang besar dan seru untuk ditekan */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+        .blank-slot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 52px;
+            height: 52px;
+            padding: 0 10px;
+            margin: 0 4px;
+            border-radius: 14px;
+            border: 3px dashed #6366f1;
+            background-color: #eef2ff;
+            color: #4f46e5;
+            font-family: 'Fredoka', sans-serif;
+            vertical-align: middle;
+            transition: all 0.25s ease;
+        }
+        .blank-slot.filled-correct {
+            border: 3px solid #10b981;
+            background-color: #d1fae5;
+            color: #047857;
+            transform: scale(1.1);
+        }
+        .blank-slot.filled-wrong {
+            border: 3px solid #f43f5e;
+            background-color: #ffe4e6;
+            color: #be123c;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-6 text-slate-800">
+
+    <!-- Dekorasi Gelembung Latar -->
+    <div class="blob bg-yellow-300 w-72 h-72 top-[-40px] left-[-40px]"></div>
+    <div class="blob bg-pink-300 w-80 h-80 bottom-[-50px] right-[-40px]" style="animation-delay: 2s;"></div>
+    <div class="blob bg-sky-300 w-64 h-64 top-[45%] left-[72%]" style="animation-delay: 4s;"></div>
+
+    <!-- Container Game Utama -->
+    <div class="w-full max-w-3xl bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border-4 border-white p-6 sm:p-10 relative overflow-hidden">
+
+        <!-- LAYAR MULAI (START SCREEN) -->
+        <div id="start-screen" class="text-center animate-pop-in">
+            <div class="inline-flex items-center gap-2 bg-indigo-50 border-2 border-indigo-200 px-4 py-1.5 rounded-full text-indigo-700 font-bold text-sm mb-4">
+                <span>🎮</span> Game Bahasa Indonesia
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 mb-3">
+                Tebak Tanda Baca!
+            </h1>
+            <p class="text-slate-600 font-semibold text-base sm:text-xl max-w-xl mx-auto mb-6">
+                Lengkapi kalimat yang rumpang dengan memilih tanda baca yang paling tepat. Cocok dimainkan bersama di <strong>Smart TV</strong>!
+            </p>
+
+            <!-- Pratinjau 4 Tanda Baca -->
+            <div class="flex justify-center gap-3 sm:gap-5 mb-8">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-500 text-white font-display font-bold text-3xl flex items-center justify-center shadow-lg animate-float">.</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-emerald-500 text-white font-display font-bold text-3xl flex items-center justify-center shadow-lg animate-float" style="animation-delay: 0.3s;">,</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-purple-500 text-white font-display font-bold text-3xl flex items-center justify-center shadow-lg animate-float" style="animation-delay: 0.6s;">?</div>
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-pink-500 text-white font-display font-bold text-3xl flex items-center justify-center shadow-lg animate-float" style="animation-delay: 0.9s;">!</div>
+            </div>
+
+            <button onclick="startGame()" class="btn-3d bg-gradient-to-r from-indigo-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-display font-bold text-2xl px-10 py-4 rounded-2xl">
+                Mulai Bermain! 🚀
+            </button>
+        </div>
+
+        <!-- LAYAR BERMAIN (PLAY SCREEN) -->
+        <div id="play-screen" class="hidden">
+            <!-- Bar Status Atas -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b-2 border-slate-100">
+                <div class="flex items-center gap-2">
+                    <span id="question-counter" class="bg-indigo-100 text-indigo-800 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Soal 1 / 8
+                    </span>
+                    <button onclick="toggleSound()" id="sound-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-full text-sm transition" title="Suara">
+                        🔊 On
+                    </button>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div id="hearts-display" class="text-xl sm:text-2xl tracking-wide" title="Nyawa">❤️❤️❤️</div>
+                    <div id="score-display" class="bg-amber-100 text-amber-800 font-display font-bold px-4 py-1.5 rounded-full text-sm sm:text-base">
+                        Skor: 0
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Kalimat -->
+            <div id="sentence-card" class="bg-gradient-to-br from-slate-50 to-indigo-50 border-2 border-indigo-100 rounded-3xl p-6 sm:p-10 text-center mb-6 shadow-inner">
+                <p id="sentence-hint" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-500 mb-3">
+                    Pilih tanda baca yang tepat!
+                </p>
+                <div id="sentence-text" class="text-2xl sm:text-4xl font-display font-bold text-slate-800 leading-relaxed">
+                    <!-- Kalimat diisi oleh JS -->
+                </div>
+            </div>
+
+            <!-- Feedback Jawaban -->
+            <div id="feedback-box" class="hidden rounded-2xl p-4 text-center font-bold text-base sm:text-lg mb-6 animate-pop-in"></div>
+
+            <!-- 4 Tombol Pilihan Tanda Baca -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-4">
+                <button onclick="checkAnswer('.')" class="opt-btn btn-3d bg-sky-500 hover:bg-sky-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center">
+                    <span class="font-display font-bold text-4xl sm:text-5xl leading-none">.</span>
+                    <span class="text-xs sm:text-sm font-bold mt-1.5 opacity-95">Titik</span>
+                </button>
+                <button onclick="checkAnswer(',')" class="opt-btn btn-3d bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center">
+                    <span class="font-display font-bold text-4xl sm:text-5xl leading-none">,</span>
+                    <span class="text-xs sm:text-sm font-bold mt-1.5 opacity-95">Koma</span>
+                </button>
+                <button onclick="checkAnswer('?')" class="opt-btn btn-3d bg-purple-500 hover:bg-purple-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center">
+                    <span class="font-display font-bold text-4xl sm:text-5xl leading-none">?</span>
+                    <span class="text-xs sm:text-sm font-bold mt-1.5 opacity-95">Tanya</span>
+                </button>
+                <button onclick="checkAnswer('!')" class="opt-btn btn-3d bg-pink-500 hover:bg-pink-600 text-white rounded-2xl p-4 flex flex-col items-center justify-center">
+                    <span class="font-display font-bold text-4xl sm:text-5xl leading-none">!</span>
+                    <span class="text-xs sm:text-sm font-bold mt-1.5 opacity-95">Seru</span>
+                </button>
+            </div>
+
+            <!-- Tombol Lanjut -->
+            <div class="text-center min-h-[56px]">
+                <button id="next-btn" onclick="nextQuestion()" class="hidden btn-3d bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xl px-8 py-3 rounded-2xl">
+                    Kalimat Berikutnya ➔
+                </button>
+            </div>
+        </div>
+
+        <!-- LAYAR HASIL AKHIR (END SCREEN) -->
+        <div id="end-screen" class="hidden text-center animate-pop-in">
+            <div id="end-emoji" class="text-6xl sm:text-7xl mb-3 animate-bounce">🏆</div>
+            <h2 id="end-title" class="text-3xl sm:text-4xl font-display font-bold text-slate-800 mb-2">Permainan Selesai!</h2>
+            <p id="end-score" class="text-2xl sm:text-3xl font-display font-bold text-indigo-600 mb-3"></p>
+            <p id="end-msg" class="text-slate-600 font-semibold text-base sm:text-lg mb-8 max-w-md mx-auto"></p>
+            <button onclick="startGame()" class="btn-3d bg-gradient-to-r from-emerald-500 to-sky-500 hover:from-emerald-600 hover:to-sky-600 text-white font-display font-bold text-xl px-8 py-3.5 rounded-2xl">
+                Main Lagi 🔄
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // Bank soal melengkapi kalimat dengan tanda baca
+        const questions = [
+            {
+                before: "Ayah membaca koran di teras rumah",
+                after: "",
+                answer: ".",
+                explanation: "Ini kalimat berita/pernyataan biasa, jadi diakhiri tanda titik (.)."
+            },
+            {
+                before: "Siapa nama teman barumu",
+                after: "",
+                answer: "?",
+                explanation: "Ini kalimat tanya yang meminta jawaban, jadi memakai tanda tanya (?)."
+            },
+            {
+                before: "Ibu membeli apel",
+                after: "jeruk, dan mangga.",
+                answer: ",",
+                explanation: "Tanda koma (,) dipakai untuk memisahkan benda dalam perincian."
+            },
+            {
+                before: "Tolong tutup pintu kelas itu",
+                after: "",
+                answer: "!",
+                explanation: "Ini kalimat perintah, jadi diakhiri dengan tanda seru (!)."
+            },
+            {
+                before: "Wah",
+                after: "pemandangan di gunung indah sekali!",
+                answer: ",",
+                explanation: "Setelah kata seru di awal kalimat ('Wah'), dipakai tanda koma (,)."
+            },
+            {
+                before: "Kapan kita akan pergi berlibur",
+                after: "",
+                answer: "?",
+                explanation: "Kata 'Kapan' menanyakan waktu, jadi diakhiri tanda tanya (?)."
+            },
+            {
+                before: "Ayo, kita bersihkan kelas bersama",
+                after: "",
+                answer: "!",
+                explanation: "Ini kalimat ajakan, sehingga diakhiri dengan tanda seru (!)."
+            },
+            {
+                before: "Siti rajin membantu ibunya setiap pagi",
+                after: "",
+                answer: ".",
+                explanation: "Kalimat ini memberitahu informasi biasa, jadi memakai tanda titik (.)."
+            }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let lives = 3;
+        let isAnswered = false;
+        let soundEnabled = true;
+
+        // Efek suara sederhana menggunakan Tone.js
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const synth = new Tone.Synth().toDestination();
+                const now = Tone.now();
+                if (type === 'correct') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.09);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.18);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("E3", "16n", now);
+                    synth.triggerAttackRelease("C3", "8n", now + 0.12);
+                } else if (type === 'win') {
+                    ["C5", "E5", "G5", "C6"].forEach((note, i) => {
+                        synth.triggerAttackRelease(note, "8n", now + i * 0.11);
+                    });
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').textContent = soundEnabled ? '🔊 On' : '🔇 Off';
+        }
+
+        function startGame() {
+            currentIndex = 0;
+            score = 0;
+            lives = 3;
+            isAnswered = false;
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.add('hidden');
+            document.getElementById('play-screen').classList.remove('hidden');
+
+            updateStatusUI();
+            loadQuestion();
+        }
+
+        function updateStatusUI() {
+            document.getElementById('question-counter').textContent = `Soal ${currentIndex + 1} / ${questions.length}`;
+            document.getElementById('score-display').textContent = `Skor: ${score}`;
+            document.getElementById('hearts-display').textContent = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives));
+        }
+
+        function loadQuestion() {
+            isAnswered = false;
+            const q = questions[currentIndex];
+            const sentenceEl = document.getElementById('sentence-text');
+            const feedbackEl = document.getElementById('feedback-box');
+            const nextBtn = document.getElementById('next-btn');
+
+            sentenceEl.innerHTML = `${q.before}<span id="blank-slot" class="blank-slot">?</span>${q.after ? ' ' + q.after : ''}`;
+            document.getElementById('blank-slot').textContent = '___';
+            feedbackEl.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+
+            // Aktifkan kembali tombol pilihan
+            document.querySelectorAll('.opt-btn').forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+
+            updateStatusUI();
+        }
+
+        function checkAnswer(selectedSymbol) {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const q = questions[currentIndex];
+            const slot = document.getElementById('blank-slot');
+            const card = document.getElementById('sentence-card');
+            const feedbackEl = document.getElementById('feedback-box');
+            const nextBtn = document.getElementById('next-btn');
+
+            slot.textContent = selectedSymbol;
+
+            if (selectedSymbol === q.answer) {
+                score += 10;
+                playSound('correct');
+                slot.classList.add('filled-correct');
+                feedbackEl.className = 'rounded-2xl p-4 text-center font-bold text-base sm:text-lg mb-6 bg-emerald-100 text-emerald-800 border-2 border-emerald-300 animate-pop-in';
+                feedbackEl.textContent = `🎉 Benar! ${q.explanation}`;
+            } else {
+                lives--;
+                playSound('wrong');
+                slot.classList.add('filled-wrong');
+                card.classList.add('animate-shake');
+                setTimeout(() => card.classList.remove('animate-shake'), 400);
+                feedbackEl.className = 'rounded-2xl p-4 text-center font-bold text-base sm:text-lg mb-6 bg-rose-100 text-rose-800 border-2 border-rose-300 animate-pop-in';
+                feedbackEl.textContent = `😅 Belum tepat! Seharusnya (${q.answer}). ${q.explanation}`;
+            }
+
+            feedbackEl.classList.remove('hidden');
+            updateStatusUI();
+
+            // Nonaktifkan tombol pilihan sementara
+            document.querySelectorAll('.opt-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.add('opacity-50', 'cursor-not-allowed');
+            });
+
+            // Tampilkan tombol lanjut atau selesai
+            if (lives <= 0 || currentIndex >= questions.length - 1) {
+                nextBtn.textContent = 'Lihat Hasil Akhir 🏆';
+            } else {
+                nextBtn.textContent = 'Kalimat Berikutnya ➔';
+            }
+            nextBtn.classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            if (lives <= 0 || currentIndex >= questions.length - 1) {
+                showEndScreen();
+            } else {
+                currentIndex++;
+                loadQuestion();
+            }
+        }
+
+        function showEndScreen() {
+            playSound('win');
+            document.getElementById('play-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+
+            const maxScore = questions.length * 10;
+            document.getElementById('end-score').textContent = `Skor Akhir: ${score} / ${maxScore}`;
+
+            const emojiEl = document.getElementById('end-emoji');
+            const titleEl = document.getElementById('end-title');
+            const msgEl = document.getElementById('end-msg');
+
+            if (lives <= 0) {
+                emojiEl.textContent = '💪';
+                titleEl.textContent = 'Jangan Menyerah!';
+                msgEl.textContent = 'Nyawa habis! Yuk, ulangi permainannya bersama-sama agar makin mahir menggunakan tanda baca.';
+            } else if (score === maxScore) {
+                emojiEl.textContent = '🏆';
+                titleEl.textContent = 'Luar Biasa Sempurna!';
+                msgEl.textContent = 'Hebat sekali! Semua kalimat berhasil dilengkapi dengan tanda baca yang benar.';
+            } else {
+                emojiEl.textContent = '🌟';
+                titleEl.textContent = 'Kerja Bagus!';
+                msgEl.textContent = 'Kalian sudah sangat paham penggunaan tanda titik, koma, tanya, dan seru!';
+            }
+        }
+    </script>
+</body>
+</html>
